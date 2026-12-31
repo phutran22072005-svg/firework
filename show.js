@@ -2,8 +2,9 @@
 const WORDS = {
   year: '2027',
   greeting: 'Chúc mừng năm mới',
-  love: 'To My Love',
-  name: 'Trường Phú',
+  // the last message, one piece per line
+  endingPhone: ['Wish you', 'all the best'],
+  endingLaptop: ['Wish you', 'all the best'],
 };
 const END = 61.5;          // seconds
 // ─────────────────────────────────────────────────────────────────────────
@@ -304,7 +305,7 @@ for (let i = 0; i < 16; i++) { const t = 42 + i * .5, side = i % 2 ? 1 : -1, x =
 for (let i = 0; i < 8; i++) fire(42.5 + i * 1, 'fan', ((i * 3) % 7 - 3) / 3.4, .05, .58, any(), 'gold', { vol: .25 });
 bouquet(47.5, 0, .7, 1, 'ring', ['cyan', 'pink', 'gold']);
 [-.6, .6].forEach((x, i) => fire(49.7 + i * .2, 'willow', x, .7, .85, 'gold', 'amber')); fire(50.4, 'kamuro', 0, .72, 1.25, 'gold', 'gold', { vol: 1 });
-// 52–60: for the name — hearts, and quiet gold low over the water
+// 52–60: the dedication — hearts, and quiet gold low over the water
 fire(52.3, 'heart', 0, .27, .42, 'red', 'pink', { vol: .5, wide: [-.76, .66] });
 [[54.4, -.72, .24, 'gold'], [55.4, .72, .26, 'pink'], [56.6, -.6, .22, 'pink'], [57.6, .6, .22, 'gold'], [59.4, -.76, .26, 'gold'], [59.4, .76, .26, 'gold']].forEach(([t, x, y, c]) => fire(t, 'small', x, y, .36, c, 'white', { vol: .28 }));
 fire(58.3, 'heart', 0, .27, .42, 'pink', 'red', { vol: .5, wide: [.76, .72] });
@@ -317,7 +318,7 @@ const MAXLIFE = 7;
 const words = [
   ...[5, 4, 3, 2, 1].map((n, i) => ({ t: 1 + i, hold: .62, fast: 9, lines: [[String(n), 1]], font: 'Sans', y: .62, fit: [.5, .34], n: 620, c0: C.gold, c1: C.white })),
   { t: 7.7, hold: 5.1, fast: 3.4, lines: [[WORDS.year, 1]], font: 'Sans', y: .64, wy: .77, fit: [.84, .4], wfit: [.7, .27], n: 3000, c0: C.amber, c1: [1, .8, .4], ember: 1 },
-  { t: 52, hold: 1e9, fast: 2.6, wide: [[WORDS.love, .56], [WORDS.name, 1]], tall: [[WORDS.love, .62], ...WORDS.name.split(' ').map(w => [w, 1])], font: 'Script', y: .67, wy: .68, fit: [.88, .56], wfit: [.8, .5], n: 5200, c0: [1, .28, .42], c1: [1, .72, .3], ember: 1 },
+  { t: 52, hold: 1e9, fast: 2.6, wide: WORDS.endingLaptop.map(t => [t, 1]), tall: WORDS.endingPhone.map(t => [t, 1]), font: 'Script', y: .67, wy: .68, fit: [.88, .56], wfit: [.8, .5], n: 5200, c0: [1, .28, .42], c1: [1, .72, .3], ember: 1 },
 ];
 function makeWord(w, W, H) {
   const lines = w.lines || (W < H * 1.1 ? w.tall : w.wide), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), px = 170;
@@ -490,7 +491,7 @@ if (!canRecord) $('record').hidden = true;
 if (matchMedia('(pointer:fine)').matches) $('hint').textContent = 'Bật âm thanh. Bấm lên trời để bắn thêm pháo hoa. Phím F: toàn màn hình.';
 addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); } });
 
-const fonts = Promise.all([document.fonts.load('700 40px Script', 'Trường Phú'), document.fonts.load('600 40px Sans', '2027')]).catch(() => {});
+const fonts = Promise.all([document.fonts.load('700 40px Script', 'Chúc mừng năm mới'), document.fonts.load('600 40px Sans', '2027')]).catch(() => {});
 Promise.race([fonts, new Promise(r => setTimeout(r, 4000))]).then(() => {
   resize(); last = now();
   if (FREEZE != null) { $('intro').hidden = true; draw(FREEZE); document.title = 'ready ' + gl.getError(); return; }
