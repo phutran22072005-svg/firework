@@ -1,10 +1,7 @@
 // ─── Change the words here ───────────────────────────────────────────────
 const WORDS = {
   year: '2027',
-  greeting: 'Chúc mừng năm mới',
-  // the last message, one piece per line
-  endingPhone: ['Wish you', 'all the best'],
-  endingLaptop: ['Wish you', 'all the best'],
+  greeting: 'Happy new year 2027',
 };
 const END = 61.5;          // seconds
 // ─────────────────────────────────────────────────────────────────────────
@@ -12,7 +9,7 @@ const END = 61.5;          // seconds
 const $ = id => document.getElementById(id), view = $('view');
 const q = new URLSearchParams(location.search), FREEZE = q.has('t') ? +q.get('t') : null; // ?t=20 shows one still moment
 const gl = view.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
-if (!gl) { $('hint').textContent = 'Trình duyệt này không hỗ trợ WebGL2. Hãy mở bằng Safari hoặc Chrome bản mới.'; $('play').hidden = $('record').hidden = true; throw new Error('WebGL2 is not available'); }
+if (!gl) { $('hint').textContent = 'Trình duyệt này không hỗ trợ WebGL2. Hãy mở bằng Safari hoặc Chrome bản mới.'; $('play').hidden = true; throw new Error('WebGL2 is not available'); }
 const HDR = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
 const rnd = Scene.rng(2027), TAU = Math.PI * 2;
 
@@ -112,6 +109,28 @@ void main(){
   p+=(d*c.y*3.2+vec2(-d.y,d.x)*c.x)*uSize;if(p.y<uDeck*.9)on=0.;
   gl_Position=vec4(p/(uView*.5)-vec2(0,1),0,1);vCol=mix(vec3(1.,.85,.6),uC0,smoothstep(0.,.45,a))*on*1.9*(1.-a/per)*(.4+.6*step(.3,fract(aRnd.z*17.+uT*9.)));
 }`;
+// Waves: comets shot from the bridge one after another, so the row ripples along it
+const WAVE = HEAD + `
+in vec3 aDir; in vec4 aRnd; uniform vec2 uView; uniform float uAge,uDur,uMode,uH,uDeck,uWid,uThin; uniform vec3 uC0,uC1; out vec3 vCol; out vec2 vQ;
+const float L=1.5;
+float begin(){float x=aDir.x,m=abs(x-.5)*2.;return (uMode<.5?x:uMode<1.5?1.-x:uMode<2.5?m:1.-m)*uDur;}
+vec2 P(float t){float e=1.-exp(-1.7*t),h=uH*(.82+.18*sin(aDir.x*12.566+uMode*2.));return vec2((aDir.x-.5)*uView.x*.97+sin(aDir.y)*h*e*1.15,uDeck+cos(aDir.y)*h*e*1.25-h*.34*(t-e/1.7)/1.7);}
+void put(vec2 p){gl_Position=vec4(p/(uView*.5)-vec2(0,1),0,1);}
+void hide(){gl_Position=vec4(9,9,9,1);vCol=vec3(0);vQ=vec2(0);}
+`;
+const WAVEV = WAVE + `void main(){
+  float a=uAge-begin();if(a<0.||a>L+.7||uThin*aDir.z>.5){hide();return;}
+  float u=float(gl_VertexID/2)/15.,side=float(gl_VertexID&1)*2.-1.,t=min(max(a-u*min(.62,a),.0005),L);
+  vec2 p=P(t),d=normalize(p-P(max(t-.012,0.))+vec2(0,1e-4));float w=uWid*(1.-.7*u);p+=vec2(-d.y,d.x)*side*w+d*(u==0.?w:0.);put(p);
+  float k=t/L;vCol=mix(mix(uC0,vec3(1.,.93,.8),.55*(1.-smoothstep(0.,.3,k))),uC1,smoothstep(.45,.8,k))*pow(1.-u,1.4)*(1.-smoothstep(.72,1.,k))*3.;vQ=vec2(side,0);
+}`;
+const WAVES = WAVE + `void main(){
+  float age=uAge-begin();vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.,p;float pop=step(.55,aRnd.x),g;
+  if(uThin*aDir.z>.5){hide();return;}
+  if(pop>.5){float a=age-L*.86,sl=.5+.5*aRnd.y;if(a<0.||a>sl){hide();return;}float n=aRnd.w*6.2832;p=P(L*.86)+vec2(cos(n),sin(n))*uH*.17*sqrt(aRnd.z)*(1.-exp(-5.*a));p.y-=uH*.22*a*a;g=(1.-a/sl)*4.*step(.35,fract(aRnd.y*31.+age*13.));}
+  else{float e=aRnd.y*L*.9,a=age-e,sl=.35+.55*aRnd.z;if(a<0.||a>sl){hide();return;}p=P(e)+vec2((aRnd.w-.5)*uH*.09*a,-uH*.3*a*a);g=(1.-a/sl)*2.4*step(.35,fract(aRnd.x*31.+age*11.));}
+  put(p+c*uWid*.85);vQ=c;vCol=mix(mix(uC0,uC1,pop),vec3(1.,.95,.85),.35)*g;
+}`;
 // Dragon fire
 const FIREV = HEAD + `
 in vec3 aDir; in vec4 aRnd; uniform vec2 uView,uO,uFireA,uFireB; uniform float uT,uH,uAim; out vec3 vCol; out vec2 vQ; out vec2 vN;
@@ -195,7 +214,7 @@ function program(vs, fs) {
     u[k] = { 5126: v => gl.uniform1f(l, v), 35664: v => gl.uniform2fv(l, v), 35665: v => gl.uniform3fv(l, v), 35666: v => gl.uniform4fv(l, v), 35675: v => gl.uniformMatrix3fv(l, false, v), 35678: v => gl.uniform1i(l, v) }[a.type]; }
   return { use(vals) { gl.useProgram(p); this.set(vals); }, set(vals) { for (const k in vals) if (u[k]) u[k](vals[k]); } };
 }
-const pStar = program(STAR, STARF), pSpark = program(SPARK, DOTF), pWord = program(WORDV, DOTF), pFire = program(FIREV, FIREF), pJet = program(JETV, DOTF),
+const pStar = program(STAR, STARF), pSpark = program(SPARK, DOTF), pWord = program(WORDV, DOTF), pFire = program(FIREV, FIREF), pJet = program(JETV, DOTF), pWave = program(WAVEV, STARF), pWaveS = program(WAVES, DOTF),
   pSky = program(QUAD, SKYF), pBack = program(QUAD, BACKF), pCity = program(QUAD, CITYF), pDrag = program(QUAD, DRAGF), pTex = program(QUAD, TEXF),
   pDown = program(QUAD, DOWNF), pUp = program(QUAD, UPF), pFinal = program(QUAD, FINALF);
 
@@ -210,7 +229,6 @@ function mesh(points) { // [x, y, z, r0?, r1?, r2?, r3?]
 }
 const sphere = (n, thick = .1) => Array.from({ length: n }, (_, i) => { const z = 1 - 2 * (i + .5) / n, r = Math.sqrt(1 - z * z), a = i * 2.39996, s = 1 - thick * rnd(); return [Math.cos(a) * r * s, Math.sin(a) * r * s, z * s]; });
 const ring = (n, r) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * TAU) * r, Math.sin(i / n * TAU) * r, 0]);
-const heart = n => Array.from({ length: n }, (_, i) => { const a = i / n * TAU; return [Math.sin(a) ** 3, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16 + .1, 0]; });
 const outline = (n, f) => Array.from({ length: n }, (_, i) => [...f(i / n), 0]);
 const star5 = n => outline(n, u => { const a = u * 10, i = Math.floor(a), f = a - i, P = k => { const q = k % 2 ? .42 : 1, z = Math.PI / 2 + k * Math.PI / 5; return [Math.cos(z) * q, Math.sin(z) * q]; }, p = P(i), w = P(i + 1); return [p[0] + (w[0] - p[0]) * f, p[1] + (w[1] - p[1]) * f]; });
 const spiral = n => outline(n, u => { const a = u * TAU * 2.6, q = .1 + .9 * u; return [Math.cos(a) * q, Math.sin(a) * q]; });
@@ -218,7 +236,7 @@ const butterfly = n => outline(n, u => { const a = u * TAU, q = (Math.exp(Math.s
 const shape = (dirs, reps, over = {}) => ({ stars: mesh(dirs), sparks: mesh(Array.from({ length: reps }, () => dirs).flat().map(d => d.slice(0, 3))), ...over });
 const G = {
   big: shape(sphere(330), 7), mid: shape(sphere(190), 6), small: shape(sphere(90, .3), 5), core: shape(sphere(70, .4), 1),
-  ring: shape(ring(80, 1), 4), heart: shape(heart(130), 6),
+  ring: shape(ring(80, 1), 4),
   palm: shape(sphere(17, .25), 70),
   cross: { stars: mesh(sphere(26, .2).flatMap(d => [0, 1, 2, 3].map(i => [...d, .5, .5, .5, i / 4 + .06]))), sparks: mesh(sphere(26).flatMap(d => [0, 1, 2, 3, 4, 5].map(() => d))) },
   fan: shape(Array.from({ length: 15 }, (_, i) => { const a = (i / 14 - .5) * 1.5; return [Math.sin(a), Math.cos(a), 0]; }), 40),
@@ -236,7 +254,6 @@ const KIND = {
   kamuro: { geo: 'big', k: 1.5, g: .3, life: 5, trail: 1.9, wid: .9, gain: 1.45, sp: [.2, 1.05, 1, 2.6], crackle: 2 },
   palm: { geo: 'palm', k: 1.6, g: .42, life: 2.7, trail: 1.1, wid: 2.7, gain: 2.1, sp: [.05, 1, .6, 2.6] },
   ring: { geo: 'ring', k: 2.2, g: .22, life: 2.1, trail: .2, wid: 1.5, gain: 3 },
-  heart: { geo: 'heart', k: 2.4, g: .1, life: 3.4, trail: .28, wid: 1.6, gain: 3, sp: [.35, 1, .7, 2], flat: 1 },
   cross: { geo: 'cross', k: 1.9, g: .26, life: 2.1, trail: .42, wid: 1.6, gain: 3, split: .75, crackle: .7 },
   small: { geo: 'small', k: 2.6, g: .3, life: 1.5, trail: .3, wid: 1.1, gain: 2.4, sp: [.5, 1.1, .4, 2.5] },
   core: { geo: 'core', k: 2.5, g: .24, life: 1.7, trail: .15, wid: 1.3, gain: 3 },
@@ -305,11 +322,16 @@ for (let i = 0; i < 16; i++) { const t = 42 + i * .5, side = i % 2 ? 1 : -1, x =
 for (let i = 0; i < 8; i++) fire(42.5 + i * 1, 'fan', ((i * 3) % 7 - 3) / 3.4, .05, .58, any(), 'gold', { vol: .25 });
 bouquet(47.5, 0, .7, 1, 'ring', ['cyan', 'pink', 'gold']);
 [-.6, .6].forEach((x, i) => fire(49.7 + i * .2, 'willow', x, .7, .85, 'gold', 'amber')); fire(50.4, 'kamuro', 0, .72, 1.25, 'gold', 'gold', { vol: 1 });
-// 52–60: the dedication — hearts, and quiet gold low over the water
-fire(52.3, 'heart', 0, .27, .42, 'red', 'pink', { vol: .5, wide: [-.76, .66] });
-[[54.4, -.72, .24, 'gold'], [55.4, .72, .26, 'pink'], [56.6, -.6, .22, 'pink'], [57.6, .6, .22, 'gold'], [59.4, -.76, .26, 'gold'], [59.4, .76, .26, 'gold']].forEach(([t, x, y, c]) => fire(t, 'small', x, y, .36, c, 'white', { vol: .28 }));
-fire(58.3, 'heart', 0, .27, .42, 'pink', 'red', { vol: .5, wide: [.76, .72] });
+// 52–60: a calm golden goodbye
+[[52.8, 'willow', -.4, .7, .8, 'gold', 'amber'], [54, 'dahlia', .42, .62, .62, 'pink', 'gold'], [55.2, 'willow', .3, .76, .9, 'gold', 'gold'], [56.4, 'leaf', -.42, .64, .66, 'amber', 'gold'], [57.4, 'tail', .5, .66, .5, 'silver', 'gold'], [58.2, 'kamuro', 0, .72, 1.1, 'gold', 'gold']].forEach(([t, k, x, y, r, a, b]) => fire(t, k, x, y, r, a, b, { vol: .5 }));
+[[54.4, -.72, .24, 'gold'], [55.6, .72, .26, 'amber'], [56.8, -.6, .22, 'cyan'], [57.8, .6, .22, 'gold'], [59.2, -.76, .26, 'gold'], [59.2, .76, .26, 'gold']].forEach(([t, x, y, c]) => fire(t, 'small', x, y, .36, c, 'white', { vol: .28 }));
 const JETS = [[15.8, 21.4], [42, 50.4], [52.4, 1e6]];
+// Waves rising from the bridge: [start, direction (0 left to right, 1 right to left, 2 centre out, 3 edges in), seconds to travel, height, colours]
+const WAVE_LIST = [[6, 2, .8, .42, 'gold', 'white'], [13.2, 0, 1.1, .4, 'cyan', 'blue'], [14.4, 1, 1.1, .4, 'pink', 'violet'], [18.6, 3, 1, .44, 'gold', 'red'], [21, 0, 1, .42, 'lime', 'green'], [21.7, 1, 1, .42, 'gold', 'amber'],
+  [25.4, 2, .9, .4, 'violet', 'cyan'], [28.6, 0, .9, .44, 'red', 'gold'], [31.5, 1, 1, .44, 'red', 'gold'], [35, 2, 1.2, .46, 'gold', 'white'], [38, 0, 1.5, .4, 'silver', 'white'], [40.2, 1, 1.5, .4, 'gold', 'amber'],
+  [42, 0, .9, .46, 'red', 'gold'], [42.9, 1, .9, .46, 'cyan', 'white'], [44, 2, .8, .5, 'gold', 'pink'], [45, 0, .8, .46, 'lime', 'cyan'], [45.8, 1, .8, .46, 'violet', 'pink'], [46.8, 3, .8, .5, 'red', 'white'], [47.8, 0, .7, .5, 'gold', 'red'], [48.5, 1, .7, .5, 'blue', 'cyan'], [49.2, 2, .6, .56, 'gold', 'white'], [50, 2, .5, .6, 'gold', 'white'],
+  [53.4, 0, 1.6, .42, 'gold', 'amber'], [55.4, 1, 1.6, .42, 'gold', 'pink'], [57.4, 3, 1.4, .46, 'gold', 'white'], [59, 2, 1, .54, 'gold', 'white']];
+const waveSounds = WAVE_LIST.flatMap(([t, m, d]) => Array.from({ length: 13 }, (_, i) => { const x = i / 12, c = Math.abs(x - .5) * 2; return { t: t + [x, 1 - x, c, 1 - c][m] * d, x: x * 2 - 1, lift: 0, vol: .15, crackle: 0 }; }));
 shells.sort((a, b) => a.t - b.t);
 const MAXLIFE = 7;
 
@@ -318,7 +340,6 @@ const MAXLIFE = 7;
 const words = [
   ...[5, 4, 3, 2, 1].map((n, i) => ({ t: 1 + i, hold: .62, fast: 9, lines: [[String(n), 1]], font: 'Sans', y: .62, fit: [.5, .34], n: 620, c0: C.gold, c1: C.white })),
   { t: 7.7, hold: 5.1, fast: 3.4, lines: [[WORDS.year, 1]], font: 'Sans', y: .64, wy: .77, fit: [.84, .4], wfit: [.7, .27], n: 3000, c0: C.amber, c1: [1, .8, .4], ember: 1 },
-  { t: 52, hold: 1e9, fast: 2.6, wide: WORDS.endingLaptop.map(t => [t, 1]), tall: WORDS.endingPhone.map(t => [t, 1]), font: 'Script', y: .67, wy: .68, fit: [.88, .56], wfit: [.8, .5], n: 5200, c0: [1, .28, .42], c1: [1, .72, .3], ember: 1 },
 ];
 function makeWord(w, W, H) {
   const lines = w.lines || (W < H * 1.1 ? w.tall : w.wide), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), px = 170;
@@ -343,7 +364,8 @@ function target(w, h) { w = Math.max(2, w | 0); h = Math.max(2, h | 0); const te
 function params() { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
 function upload(tex, canvas) { gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); params(); }
 const tCity = gl.createTexture(), tDrag = gl.createTexture(), tCap = gl.createTexture();
-let W, H, HS, HZ, unit, S, sky, mips = [], art = {}, quality = 1, fixed = null, capText = '';
+let W, H, HS, HZ, unit, S, sky, mips = [], art = {}, quality = 1, capText = '';
+let fixed = null; // set to [width, height] when rendering the videos
 
 function size() {
   const cw = innerWidth, ch = innerHeight, dpr = Math.min(devicePixelRatio || 1, 3);
@@ -375,7 +397,7 @@ const full = () => { gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3
 const to = t => { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fb : null); gl.viewport(0, 0, t ? t.w : W, t ? t.h : H); };
 const mixC = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const TINTS = [[1, .32, .018], [1, .32, .018], [.04, 1, .16], [.03, .26, 1], [.46, .07, 1], [1, .055, .015], [1, .32, .018]], TT = [0, 15, 18.5, 22, 25.5, 29, 35.5];
-function tint(t) { if (t > 51) return mixC(TINTS[6], [1, .05, .14], smooth(51, 53, t)); if (t > 42) return mixC(TINTS[1 + ((t - 42) / 1.5 | 0) % 5], TINTS[1 + (((t - 42) / 1.5 | 0) + 1) % 5], smooth(.6, 1, (t - 42) / 1.5 % 1)); let i = 0; while (i < 6 && t > TT[i + 1]) i++; return i >= 6 ? TINTS[6] : mixC(TINTS[i], TINTS[i + 1], smooth(TT[i + 1] - 1.2, TT[i + 1], t)); }
+function tint(t) { if (t > 51) return TINTS[6]; if (t > 42) return mixC(TINTS[1 + ((t - 42) / 1.5 | 0) % 5], TINTS[1 + (((t - 42) / 1.5 | 0) + 1) % 5], smooth(.6, 1, (t - 42) / 1.5 % 1)); let i = 0; while (i < 6 && t > TT[i + 1]) i++; return i >= 6 ? TINTS[6] : mixC(TINTS[i], TINTS[i + 1], smooth(TT[i + 1] - 1.2, TT[i + 1], t)); }
 
 function draw(T, idle) {
   const px = Math.max(1, Math.min(W, H) / 700), V = [W, HS], live = [], L = [], smoke = [];
@@ -409,8 +431,11 @@ function draw(T, idle) {
   if (idle == null) for (const w of words) { const a = T - w.t; if (a < 0 || a > w.hold + 2.2) continue; const sc = w.sc * W;
     const o = { uView: V, uO: [0, w.at * HS], uC: [0, w.at * HS], uAge: a, uHold: w.hold, uScale: sc, uSize: Math.max(w.size * sc, .9), uT: T, uFast: w.fast, uGain: 1.75, uC0: w.c0, uC1: w.c1 };
     gl.bindVertexArray(w.mesh.vao); pWord.use({ ...o, uEmber: 0 }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.mesh.n); if (w.ember) { pWord.set({ uEmber: 1 }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, w.mesh.n >> 1); } }
-  // fountains rise from behind the bridge
-  if (idle == null && JETS.some(([a, b]) => T > a && T < b + 1.3)) { pJet.use({ uView: V, uWin: JETS.flat(), uT: T, uDeck: HS * art.deck, uUnit: unit * (T > 52 ? .62 : 1) * .82, uSize: .95 * px, uN: W < H ? 6 : 11, uC0: T > 52 ? C.pink.map(v => v + .12) : C.gold }); gl.bindVertexArray(G.jet.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, G.jet.n); }
+  // waves and fountains rise from behind the bridge
+  if (idle == null) for (const [t0, mode, dur, high, a, b] of WAVE_LIST) { const age = T - t0; if (age < 0 || age > dur + 2.6) continue;
+    const o = { uView: V, uAge: age, uDur: dur, uMode: mode, uH: Math.min(unit * 1.25, HS * .62) * high * 1.85, uDeck: HS * art.deck, uWid: 1.7 * px, uThin: W < H ? 1 : 0, uC0: C[a], uC1: C[b] };
+    pWave.use(o); gl.bindVertexArray(G.wave.stars.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 32, G.wave.stars.n); pWaveS.use(o); gl.bindVertexArray(G.wave.sparks.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, G.wave.sparks.n); }
+  if (idle == null && JETS.some(([a, b]) => T > a && T < b + 1.3)) { pJet.use({ uView: V, uWin: JETS.flat(), uT: T, uDeck: HS * art.deck, uUnit: unit * (T > 52 ? .62 : 1) * .82, uSize: .95 * px, uN: W < H ? 6 : 11, uC0: C.gold }); gl.bindVertexArray(G.jet.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, G.jet.n); }
   // city, bridge
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   if (idle == null && T > 8.6 && T < 14) { const p = Math.min(W * .115, HS * .125); caption(WORDS.greeting, words[5].at - words[5].half - p * 1.25 / HS, p); bind(0, tCap); pTex.use({ uTex: 0, uA: smooth(8.7, 9.7, T) * (1 - smooth(12.9, 13.7, T)) }); full(); }
@@ -426,11 +451,12 @@ function draw(T, idle) {
   gl.disable(gl.BLEND); to(null); bind(0, S.tex); bind(1, mips[0].tex);
   pFinal.use({ uS: 0, uB: 1, uHz: HZ, uT: wt % 1000, uAsp: W / H, uFade: 1, uAmb: amb }); full();
 }
+{ const row = Array.from({ length: 27 }, (_, i) => [-.2, 0, .2].map(a => [i / 26, a, i % 2])).flat(); G.wave = { stars: mesh(row), sparks: mesh(Array.from({ length: 46 }, () => row).flat()) }; }
 G.jet = mesh(Array.from({ length: 2600 }, () => [0, 0, 0]));
 G.fire = mesh(Array.from({ length: 520 }, () => [0, 0, 0]));
 
 // ─── Running the show ────────────────────────────────────────────────────
-let state = 'intro', T = 0, zero = 0, last = 0, slow = 0, frames = 0, hidden = 0, recorder = null, file = null, lock = null, muteTimer;
+let state = 'intro', T = 0, zero = 0, last = 0, slow = 0, frames = 0, hidden = 0, lock = null, muteTimer;
 const now = () => performance.now() / 1000, showTime = () => now() - zero;
 
 function frame() {
@@ -439,62 +465,55 @@ function frame() {
   if (!fixed && dt < .25) { slow += dt; if (++frames >= 45) { if (slow / frames > 1 / 40 && quality > .5) { quality *= .84; size(); capText = ''; } slow = frames = 0; } }
   if (state === 'intro') draw(0, n); else { T = showTime(); draw(T); if (T >= END && state === 'show') finish(); }
 }
-async function begin(rec) {
-  Sound.unlock(); Sound.stop(); file = null; extra.length = 0; $('intro').classList.add('gone'); setTimeout(() => $('intro').hidden = true, 600); $('outro').hidden = true; $('save').hidden = true; $('note').textContent = '';
+function begin() {
+  Sound.unlock(); Sound.stop(); extra.length = 0; $('intro').classList.add('gone'); setTimeout(() => $('intro').hidden = true, 600); $('outro').hidden = true;
   try { navigator.wakeLock?.request('screen').then(l => lock = l, () => {}); } catch (e) {}
-  if (!rec && /Android/i.test(navigator.userAgent)) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
-  if (rec) { const tall = innerHeight > innerWidth, b = quality < .8 ? [720, 1280] : [1080, 1920]; fixed = tall ? b : [b[1], b[0]]; resize(); } else if (fixed) { fixed = null; resize(); }
-  zero = now(); T = 0; state = 'show'; Sound.play(showTime); if (rec) startRecorder(); else showMute();
+  if (/Android/i.test(navigator.userAgent)) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+  zero = now(); T = 0; state = 'show'; Sound.play(showTime); showMute();
 }
-// Best quality first. A format whose encoder fails is dropped and the show restarts with the next one.
-let formats = ['video/mp4;codecs=avc1.640033,mp4a.40.2', 'video/mp4;codecs=avc1.4d0028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-function startRecorder() {
-  formats = formats.filter(t => MediaRecorder.isTypeSupported(t)); const type = formats[0];
-  const giveUp = () => { recorder = null; Sound.endStream(); $('note').textContent = 'Trình duyệt này không quay được. Hãy dùng tính năng quay màn hình của điện thoại.'; };
-  if (!type) return giveUp();
+function finish() { state = 'end'; lock?.release?.().catch(() => {}); $('outro').hidden = false; }
+// The videos are made in advance, so saving is only a download.
+// Phones: fetch the file first, then a second tap opens the share sheet ("Save Video").
+const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const VIDEO = phone ? 'videos/da-nang-2027-phone.mp4' : 'videos/da-nang-2027-computer.mp4', NAME = VIDEO.split('/').pop();
+const saves = [...document.querySelectorAll('.save')], label = (t, busy) => saves.forEach(b => { b.textContent = t; b.setAttribute('aria-busy', !!busy); });
+let file = null, loading = false;
+function download() { const a = document.createElement('a'); a.href = VIDEO; a.download = NAME; document.body.append(a); a.click(); a.remove(); }
+function canShare() { try { return phone && !!navigator.canShare?.({ files: [new File([new Uint8Array(1)], NAME, { type: 'video/mp4' })] }); } catch (e) { return false; } }
+async function saveVideo() {
+  if (loading) return; if (!canShare()) return download();
+  if (file) { try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') download(); } return; }
+  loading = true; label('Đang tải 0%', true);
   try {
-    const stream = view.captureStream(30), a = Sound.stream(), parts = []; a?.getAudioTracks().forEach(t => stream.addTrack(t));
-    const rec = recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6.5e6, audioBitsPerSecond: 160e3 });
-    rec.ondataavailable = e => e.data.size && parts.push(e.data);
-    rec.onstop = () => {
-      stream.getVideoTracks().forEach(t => t.stop()); if (recorder !== rec) return; recorder = null; Sound.endStream();
-      if (state === 'show') { formats.shift(); begin(true); return; } // stopped too early
-      const mp4 = /mp4/.test(rec.mimeType || type); file = new File(parts, 'da-nang-2027.' + (mp4 ? 'mp4' : 'webm'), { type: mp4 ? 'video/mp4' : 'video/webm' });
-      $('save').hidden = false; $('note').textContent = `Video đã sẵn sàng (${Math.round(file.size / 1e6)} MB).`;
-    };
-    rec.start(1000);
-  } catch (e) { formats.shift(); startRecorder(); }
-}
-function finish() { state = 'end'; if (recorder?.state === 'recording') recorder.stop(); lock?.release?.().catch(() => {}); $('outro').hidden = false; }
-async function save() {
-  if (!file) return;
-  if (/Android|iPhone|iPad/i.test(navigator.userAgent) || navigator.maxTouchPoints > 2) { if (navigator.canShare?.({ files: [file] })) try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
+    const res = await fetch(VIDEO); if (!res.ok) throw new Error(res.status);
+    const total = +res.headers.get('content-length') || 0, rd = res.body.getReader(), parts = []; let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (total) label(`Đang tải ${Math.min(99, Math.round(got / total * 100))}%`, true); }
+    file = new File(parts, NAME, { type: 'video/mp4' }); label('Lưu vào điện thoại');
+  } catch (e) { label('Lưu video'); download(); }
+  loading = false;
 }
 function showMute() { const m = $('mute'); m.hidden = false; m.classList.add('on'); clearTimeout(muteTimer); muteTimer = setTimeout(() => m.classList.remove('on'), 2200); }
 
-$('play').onclick = () => begin(false); $('record').onclick = () => begin(true); $('again').onclick = () => begin(false); $('save').onclick = save;
+$('play').onclick = $('again').onclick = begin; saves.forEach(b => b.onclick = saveVideo);
 $('mute').onclick = () => { Sound.mute(!Sound.muted); $('mute').textContent = Sound.muted ? 'Bật tiếng' : 'Tắt tiếng'; $('mute').setAttribute('aria-pressed', Sound.muted); showMute(); };
 view.addEventListener('pointerdown', e => {
-  const x = e.clientX / innerWidth * 2 - 1, y = (1 - e.clientY / innerHeight - HZ) / (1 - HZ); if (state !== 'intro' && !recorder) showMute(); if (y < .12 || extra.length > 24) return;
+  const x = e.clientX / innerWidth * 2 - 1, y = (1 - e.clientY / innerHeight - HZ) / (1 - HZ); if (state !== 'intro') showMute(); if (y < .12 || extra.length > 24) return;
   const t = (state === 'intro' ? now() : showTime()) + .5, k = all[Math.random() * all.length | 0], s = fire(t, k, x, y, .55 + Math.random() * .2, any(), any(), { lift: .5 });
   shells.splice(shells.indexOf(s), 1); while (extra.length && extra[0].t < t - 9) extra.shift(); extra.push(s); if (state !== 'intro') setTimeout(() => Sound.boom(.6), 540);
 });
 document.addEventListener('visibilitychange', () => { // pause while the tab is hidden
-  if (document.hidden) { hidden = now(); Sound.stop(); if (recorder?.state === 'recording') recorder.pause(); }
-  else if (hidden) { zero += now() - hidden; hidden = 0; last = now(); if (state !== 'intro') { Sound.unlock(); Sound.play(showTime); } if (recorder?.state === 'paused') recorder.resume(); } });
-let rt; addEventListener('resize', () => { if (fixed && state === 'show') return; clearTimeout(rt); rt = setTimeout(() => { if (state !== 'show') fixed = null; resize(); }, 120); });
+  if (document.hidden) { hidden = now(); Sound.stop(); }
+  else if (hidden) { zero += now() - hidden; hidden = 0; last = now(); if (state !== 'intro') { Sound.unlock(); Sound.play(showTime); } } });
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
 view.addEventListener('webglcontextlost', () => location.reload());
 
-const canRecord = window.MediaRecorder && view.captureStream && !(window.self !== window.top);
-if (!canRecord) $('record').hidden = true;
 if (matchMedia('(pointer:fine)').matches) $('hint').textContent = 'Bật âm thanh. Bấm lên trời để bắn thêm pháo hoa. Phím F: toàn màn hình.';
 addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); } });
 
-const fonts = Promise.all([document.fonts.load('700 40px Script', 'Chúc mừng năm mới'), document.fonts.load('600 40px Sans', '2027')]).catch(() => {});
+const fonts = Promise.all([document.fonts.load('700 40px Script', WORDS.greeting), document.fonts.load('600 40px Sans', '2027')]).catch(() => {});
 Promise.race([fonts, new Promise(r => setTimeout(r, 4000))]).then(() => {
   resize(); last = now();
   if (FREEZE != null) { $('intro').hidden = true; draw(FREEZE); document.title = 'ready ' + gl.getError(); return; }
-  requestAnimationFrame(frame); Sound.prepare(shells, FIRES, END + 2);
+  requestAnimationFrame(frame); Sound.prepare(shells.concat(waveSounds), FIRES, END + 2);
 });
 }

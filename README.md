@@ -11,7 +11,7 @@ A one-minute fireworks show over the Dragon Bridge (Cầu Rồng) in Đà Nẵng
 | Button | What it does |
 | --- | --- |
 | **Bắt đầu xem** | Plays the show |
-| **Quay thành video** | Plays the show and records it, then offers the video to save (about 50 MB) |
+| **Lưu video** | Saves the show as a video: the tall one on phones, the wide one on computers |
 | **Xem lại** | Plays it again |
 
 - Turn the sound on.
@@ -33,6 +33,8 @@ Then open http://localhost:8000. Add `?t=20` to the address to see a still pictu
 
 ## Changing it
 
+If you change the show, the videos stay as they were until new ones are made.
+
 The words are at the top of `show.js`, in `WORDS`. The order of the fireworks is in the same file, under "Choreography". Each line gives the time, type, position, size and colours:
 
 ```js
@@ -41,10 +43,11 @@ fire(14, 'peony', -.34, .7, .85, 'red', 'pink');
 
 | File | What it holds |
 | --- | --- |
-| `show.js` | Words, fireworks, timing, drawing and recording |
+| `show.js` | Words, fireworks, timing, drawing and the save button |
 | `scene.js` | The city and the Dragon Bridge |
 | `mix.js` | Creates the music and sound effects |
 | `sound.js` | Plays the sound in time with the show |
+| `videos/` | The show as ready-made videos for phones and computers |
 | `index.html`, `style.css` | The page and its buttons |
 
 ## Putting it online with GitHub Pages
